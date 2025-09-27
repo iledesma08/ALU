@@ -77,6 +77,7 @@ module tb_top;
     function [NB_DATA:0] calculate_expected;
         input [NB_DATA-1:0] a, b;
         input [NB_OP-1:0] op;
+        reg [NB_DATA-1:0] temp_result;
         begin
             case (op)
                 OP_ADD: calculate_expected = {1'b0, a} + {1'b0, b};
@@ -85,8 +86,32 @@ module tb_top;
                 OP_OR:  calculate_expected = {1'b0, a | b};
                 OP_XOR: calculate_expected = {1'b0, a ^ b};
                 OP_NOR: calculate_expected = {1'b0, ~(a | b)};
-                OP_SRA: calculate_expected = {1'b0, {a[NB_DATA-1], a[NB_DATA-1:1]}};
-                OP_SRL: calculate_expected = {1'b0, {1'b0, a[NB_DATA-1:1]}};
+                OP_SRA: begin
+                    // Shift aritmético variable
+                    if (b < NB_DATA) begin
+                        if (a[NB_DATA-1] == 1'b1) begin
+                            // Número negativo: rellenar con 1s
+                            temp_result = (a >> b) | (~({NB_DATA{1'b1}} >> b));
+                        end else begin
+                            // Número positivo: rellenar con 0s
+                            temp_result = a >> b;
+                        end
+                    end else begin
+                        // Si b >= NB_DATA, resultado depende del signo
+                        temp_result = {NB_DATA{a[NB_DATA-1]}};
+                    end
+                    calculate_expected = {1'b0, temp_result};
+                end
+                OP_SRL: begin
+                    // Shift lógico variable
+                    if (b < NB_DATA) begin
+                        temp_result = a >> b;
+                    end else begin
+                        // Si b >= NB_DATA, resultado es 0
+                        temp_result = {NB_DATA{1'b0}};
+                    end
+                    calculate_expected = {1'b0, temp_result};
+                end
                 default: calculate_expected = 0;
             endcase
         end

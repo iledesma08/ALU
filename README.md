@@ -22,14 +22,14 @@ El proyecto está estructurado en tres módulos principales:
 - **Entrada**: Dos operandos de N bits + código de operación
 - **Salida**: Resultado de N bits + flags de estado
 - **Operaciones soportadas**:
-  - `ADD` (100000): Suma aritmética
-  - `SUB` (100010): Resta aritmética  
-  - `AND` (100100): AND lógico bit a bit
-  - `OR`  (100101): OR lógico bit a bit
-  - `XOR` (100110): XOR lógico bit a bit
-  - `NOR` (100111): NOR lógico bit a bit
-  - `SRA` (000011): Shift aritmético a la derecha
-  - `SRL` (000010): Shift lógico a la derecha
+  - `ADD` (100000): Suma aritmética A + B
+  - `SUB` (100010): Resta aritmética A - B  
+  - `AND` (100100): AND lógico bit a bit A & B
+  - `OR`  (100101): OR lógico bit a bit A | B
+  - `XOR` (100110): XOR lógico bit a bit A ^ B
+  - `NOR` (100111): NOR lógico bit a bit ~(A | B)
+  - `SRA` (000011): Shift aritmético a la derecha A >> B (mantiene signo)
+  - `SRL` (000010): Shift lógico a la derecha A >>> B (rellena con 0s)
 
 ### 2. 📝 Módulo Registro Base (`base_reg.v`)
 
@@ -49,6 +49,29 @@ El proyecto está estructurado en tres módulos principales:
   - **Control por enables**: Cada enable determina qué registro se actualiza
   - **Operación de 6 bits**: Solo los 6 LSB se usan para el código de operación
 - **Interface**: Control de carga independiente para cada operando y operación
+
+## 🔀 Operaciones de Shift Variable
+
+### Funcionamiento
+
+Las operaciones de shift ahora utilizan **shift variable**, donde:
+- **Operando A**: Valor a desplazar
+- **Operando B**: Cantidad de posiciones a desplazar (0-7 para datos de 8 bits)
+
+### SRA (Shift Right Arithmetic)
+- **Función**: Desplazamiento aritmético a la derecha
+- **Comportamiento**: Mantiene el bit de signo (MSB) para números en complemento a 2
+- **Ejemplo**: `01110000 >> 4 = 00000111` (112 >> 4 = 7)
+- **Ejemplo negativo**: `11110000 >> 4 = 11111111` (-16 >> 4 = -1)
+
+### SRL (Shift Right Logical) 
+- **Función**: Desplazamiento lógico a la derecha
+- **Comportamiento**: Siempre rellena con 0s desde la izquierda
+- **Ejemplo**: `11110000 >> 4 = 00001111` (240 >> 4 = 15)
+
+### Casos Especiales
+- **B = 0**: No se realiza desplazamiento (resultado = A)
+- **B ≥ 8**: Para SRL resultado = 0, para SRA resultado = todo 1s (negativo) o todo 0s (positivo)
 
 ## ⚙️ Esquemático
 
@@ -156,13 +179,16 @@ Sigue estos pasos para sintetizar e implementar el proyecto en la placa Basys3 u
 
 ## 🧪 Testbench
 
-### Script de Simulación
+### Scripts de Simulación
 
 ```bash
-# Ejecutar script de simulación interactivo
+# Ejecutar script de simulación interactivo principal
 ./test.sh
 
-# El script preguntará qué módulo probar:
+# Ejecutar script específico para operaciones de shift variable
+./test_shifts.sh
+
+# El script principal preguntará qué módulo probar:
 # 1) TOP - Test completo del sistema
 # 2) Quit - Salir
 ```
@@ -187,6 +213,24 @@ El testbench automatizado incluye:
 - **Cobertura completa** de todas las operaciones
 - **Validación de flags** (zero, overflow)
 - **Reporte detallado** de pass/fail por test
+
+#### Pruebas Específicas de Shift Variable
+
+El script `./test_shifts.sh` ejecuta casos de prueba específicos para:
+
+- **SRL**: Shift lógico con diferentes valores de B (0-8+)
+- **SRA**: Shift aritmético con números positivos y negativos
+- **Casos extremos**: B=0, B>=8, números con diferentes patrones de bits
+- **Verificación del ejemplo**: A=01110000, B=4 → Resultado=00000111
+
+```text
+=== Pruebas de Shift Variable en ALU ===
+SRL: 01110000 >> 4
+  A=01110000 (112), B=4 → Resultado=00000111 (7), Zero=0
+SRA: 11110000 >> 4 (negativo)  
+  A=11110000 (240), B=4 → Resultado=11111111 (255), Zero=0
+✅ CORRECTO - Coincide con esperado: 00000111 (7)
+```
 
 #### Ejemplo de Salida de Test
 
